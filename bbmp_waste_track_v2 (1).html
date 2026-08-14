@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BBMP Waste Track — Multi-Profile Prototype</title>
+<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+<style>
+:root{--g:#16823b;--g2:#0b6530;--b:#123b82;--bg:#f4f8f5;--white:#fff;--text:#173026;--muted:#66756d;--line:#dce7df;--red:#bd3838;--gold:#b78600}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text)}
+header{background:linear-gradient(135deg,var(--g),var(--b));color:#fff;padding:20px}
+.wrap{max-width:1120px;margin:auto}.brand{font-size:27px;font-weight:900}.tag{opacity:.9;margin-top:4px}
+main{max-width:1120px;margin:22px auto;padding:0 18px}.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 8px 24px rgba(20,60,40,.07);margin-bottom:18px}
+h2{margin:0 0 14px;font-size:21px}h3{margin:0 0 8px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font-size:15px;background:#fff}
+label{display:block;font-weight:700;font-size:14px;margin:11px 0}.note{font-size:13px;color:var(--muted);line-height:1.5}
+button{border:0;border-radius:11px;padding:11px 15px;font-size:14px;font-weight:800;cursor:pointer}
+.primary{background:var(--g);color:#fff}.secondary{background:#e9f1ff;color:var(--b)}.danger{background:#ffe6e6;color:var(--red)}.dark{background:var(--b);color:#fff}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.hidden{display:none!important}
+.badge{display:inline-block;padding:6px 10px;border-radius:20px;background:#e7f5eb;color:var(--g2);font-weight:800;font-size:12px}
+.badge.admin{background:#e9f1ff;color:var(--b)}.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#reader{max-width:500px;margin:10px auto;border-radius:12px;overflow:hidden}.house{background:#eef8f0;border-left:5px solid var(--g);padding:13px;border-radius:10px;margin-top:12px}
+.house strong{font-size:19px}.status{display:grid;grid-template-columns:1fr 1fr;gap:10px}.status button{padding:17px 10px}.selected{outline:4px solid #a8dbb7}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.stat{padding:14px;background:#f7faf8;border:1px solid var(--line);border-radius:12px}.stat b{display:block;font-size:24px;color:var(--b);margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted)}
+.pill{padding:5px 8px;border-radius:20px;font-weight:800;font-size:11px}.yes{background:#dff4e5;color:#11682f}.no{background:#ffe3e3;color:#a82727}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.tabs button.active{background:var(--b);color:#fff}
+.alert{padding:11px;border-radius:10px;background:#fff5d8;color:#765800;font-size:13px;margin-top:10px}.success{background:#e5f7e9;color:#17652d}
+@media(max-width:820px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.topbar{align-items:flex-start;flex-direction:column}}
+@media(max-width:500px){.stats{grid-template-columns:1fr}.status{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header>
+<div class="wrap">
+  <div class="brand">♻ BBMP Waste Track</div>
+  <div class="tag">Scan • Check • Collect • Track</div>
+</div>
+</header>
+
+<main>
+
+<!-- LOGIN -->
+<section id="loginPage" class="card" style="max-width:520px;margin:45px auto">
+  <h2>Worker / Admin Login</h2>
+  <p class="note">Choose a profile to see only the information that profile is allowed to access.</p>
+  <label>Profile
+    <select id="loginUser">
+      <option value="worker1">Worker 1 — Ravi</option>
+      <option value="worker2">Worker 2 — Priya</option>
+      <option value="admin">Admin — BBMP Supervisor</option>
+    </select>
+  </label>
+  <label>PIN
+    <input id="loginPin" type="password" placeholder="Demo PIN">
+  </label>
+  <button class="primary" id="loginBtn">Log in</button>
+  <div class="alert">Demo PINs: workers use <b>1234</b>; admin uses <b>9999</b>.</div>
+  <p id="loginMsg" class="note"></p>
+</section>
+
+<!-- APP -->
+<section id="appPage" class="hidden">
+  <div class="card">
+    <div class="topbar">
+      <div>
+        <h2 style="margin-bottom:5px">Welcome, <span id="userName"></span></h2>
+        <span id="roleBadge" class="badge"></span>
+      </div>
+      <button class="secondary" id="logoutBtn">Log out</button>
+    </div>
+  </div>
+
+  <!-- WORKER VIEW -->
+  <div id="workerView" class="hidden">
+    <div class="grid">
+      <section class="card">
+        <h2>1. Identify the house</h2>
+        <p class="note">Scan the home's QR code OR type its QR code ID manually.</p>
+
+        <div id="reader"></div>
+        <div class="actions">
+          <button class="primary" id="startBtn">Start camera scanner</button>
+          <button class="secondary" id="demoBtn">Use demo QR</button>
+        </div>
+
+        <label>Enter QR code manually
+          <input id="manualQr" placeholder="Example: HOME001">
+        </label>
+        <button class="dark" id="manualBtn">Find house</button>
+        <p id="scanMsg" class="note"></p>
+
+        <div id="houseBox" class="house hidden">
+          <div class="note">HOUSE IDENTIFIED</div>
+          <strong id="houseName"></strong>
+          <div id="houseAddress" class="note"></div>
+          <div id="housePlace" class="note"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>2. Check received waste</h2>
+        <label>Waste received
+          <div class="status">
+            <button id="segYes" class="secondary" disabled>✓ Segregated</button>
+            <button id="segNo" class="danger" disabled>✕ Not segregated</button>
+          </div>
+        </label>
+
+        <label>Optional note
+          <textarea id="collectionNote" rows="3" placeholder="Example: plastic mixed with wet waste"></textarea>
+        </label>
+
+        <button id="saveBtn" class="primary" disabled>Save collection</button>
+        <p id="saveMsg" class="note"></p>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>My scans</h2>
+      <p class="note">You can see only the collections recorded under your worker profile.</p>
+      <div class="stats">
+        <div class="stat">My collections<b id="myTotal">0</b></div>
+        <div class="stat">Segregated<b id="myGood">0</b></div>
+        <div class="stat">Not segregated<b id="myBad">0</b></div>
+        <div class="stat">Last scan<b id="myLast">—</b></div>
+      </div>
+      <div style="overflow:auto;margin-top:15px">
+        <table><thead><tr><th>Date</th><th>Time</th><th>House</th><th>Place</th><th>Status</th><th>Worker</th><th>Note</th></tr></thead>
+        <tbody id="myBody"></tbody></table>
+      </div>
+    </section>
+  </div>
+
+  <!-- ADMIN VIEW -->
+  <div id="adminView" class="hidden">
+    <div class="tabs">
+      <button class="active" data-tab="dashboardTab">All scans</button>
+      <button data-tab="homesTab">QR / Homes</button>
+      <button data-tab="workersTab">Worker profiles</button>
+    </div>
+
+    <section id="dashboardTab" class="adminTab card">
+      <h2>Admin dashboard — all scans</h2>
+      <div class="stats">
+        <div class="stat">All collections<b id="allTotal">0</b></div>
+        <div class="stat">Segregated<b id="allGood">0</b></div>
+        <div class="stat">Not segregated<b id="allBad">0</b></div>
+        <div class="stat">Active homes<b id="homeCount">0</b></div>
+      </div>
+      <div class="actions">
+        <button class="secondary" id="exportBtn">Export all scans CSV</button>
+        <button class="danger" id="clearBtn">Clear demo scan data</button>
+      </div>
+      <div style="overflow:auto;margin-top:15px">
+        <table><thead><tr><th>Date</th><th>Time</th><th>House</th><th>Place</th><th>Worker</th><th>Status</th><th>Note</th></tr></thead>
+        <tbody id="allBody"></tbody></table>
+      </div>
+    </section>
+
+    <section id="homesTab" class="adminTab card hidden">
+      <h2>Name a QR code & assign it to a home</h2>
+      <p class="note">The admin can create a house record. The QR ID can then be printed on that home's bin or collection card.</p>
+      <div class="grid">
+        <div>
+          <label>QR code ID
+            <input id="newQr" placeholder="Example: HOME004">
+          </label>
+          <label>QR / home name
+            <input id="newName" placeholder="Example: Sharma Residence">
+          </label>
+        </div>
+        <div>
+          <label>Home address / place
+            <input id="newAddress" placeholder="Example: 12 Green Park, Bengaluru">
+          </label>
+          <label>Area / locality
+            <input id="newPlace" placeholder="Example: Whitefield">
+          </label>
+        </div>
+      </div>
+      <button class="primary" id="addHomeBtn">Save QR + home</button>
+      <p id="homeMsg" class="note"></p>
+
+      <h3 style="margin-top:25px">Registered QR codes</h3>
+      <div style="overflow:auto">
+        <table><thead><tr><th>QR ID</th><th>Home name</th><th>Address</th><th>Place</th><th>Created</th></tr></thead>
+        <tbody id="homesBody"></tbody></table>
+      </div>
+    </section>
+
+    <section id="workersTab" class="adminTab card hidden">
+      <h2>Worker profiles</h2>
+      <p class="note">This prototype includes separate worker profiles so each worker sees only their own scans. A real deployment should use a secure server login rather than browser-only PINs.</p>
+      <table><thead><tr><th>Profile</th><th>Name</th><th>Role</th><th>Access</th></tr></thead>
+      <tbody>
+        <tr><td>worker1</td><td>Ravi</td><td>Worker</td><td>Own scans only</td></tr>
+        <tr><td>worker2</td><td>Priya</td><td>Worker</td><td>Own scans only</td></tr>
+        <tr><td>admin</td><td>BBMP Supervisor</td><td>Admin</td><td>All scans + QR/home management</td></tr>
+      </tbody></table>
+    </section>
+  </div>
+</section>
+</main>
+
+<footer style="text-align:center;color:#66756d;padding:25px">BBMP Waste Track prototype • Date, time, place, house, and worker are recorded with every scan.</footer>
+
+<script>
+const defaultHomes={
+ "HOME001":{name:"Green View Residence",address:"12 Green View Road, Bengaluru",place:"Whitefield",created:"Demo"},
+ "HOME002":{name:"Lake Road Home",address:"8 Lake Road, Bengaluru",place:"HSR Layout",created:"Demo"},
+ "HOME003":{name:"Parkside Residence",address:"24 Parkside Street, Bengaluru",place:"Indiranagar",created:"Demo"}
+};
+const users={
+ worker1:{name:"Ravi",role:"Worker",pin:"1234"},
+ worker2:{name:"Priya",role:"Worker",pin:"1234"},
+ admin:{name:"BBMP Supervisor",role:"Admin",pin:"9999"}
+};
+let currentUser=null,scanner=null,currentHouse=null,currentStatus=null;
+
+const $=id=>document.getElementById(id);
+const getHomes=()=>JSON.parse(localStorage.getItem("bbmpHomes")||JSON.stringify(defaultHomes));
+const setHomes=x=>localStorage.setItem("bbmpHomes",JSON.stringify(x));
+const getScans=()=>JSON.parse(localStorage.getItem("bbmpScans")||"[]");
+const setScans=x=>localStorage.setItem("bbmpScans",JSON.stringify(x));
+const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
+
+function login(){
+ const id=$("loginUser").value,pin=$("loginPin").value;
+ if(pin!==users[id].pin){$("loginMsg").textContent="Incorrect demo PIN.";return}
+ currentUser={id,...users[id]};
+ $("loginPage").classList.add("hidden");$("appPage").classList.remove("hidden");
+ $("userName").textContent=currentUser.name;
+ $("roleBadge").textContent=currentUser.role;
+ $("roleBadge").className="badge"+(currentUser.role==="Admin"?" admin":"");
+ if(currentUser.role==="Admin"){$("adminView").classList.remove("hidden");$("workerView").classList.add("hidden");renderAdmin()}
+ else{$("workerView").classList.remove("hidden");$("adminView").classList.add("hidden");renderWorker()}
+}
+function logout(){
+ if(scanner){try{scanner.stop()}catch(e){}scanner=null}
+ currentUser=null;currentHouse=null;currentStatus=null;
+ $("appPage").classList.add("hidden");$("loginPage").classList.remove("hidden");$("loginPin").value="";
+}
+function findHouse(id){
+ id=id.trim().toUpperCase();const homes=getHomes();
+ if(!homes[id]){
+   $("scanMsg").textContent="No home is assigned to QR code "+id+". Ask the admin to register it.";
+   $("houseBox").classList.add("hidden");currentHouse=null;return;
+ }
+ currentHouse={id,...homes[id]};
+ $("houseName").textContent=currentHouse.name+" ("+currentHouse.id+")";
+ $("houseAddress").textContent=currentHouse.address;
+ $("housePlace").textContent="Place: "+currentHouse.place;
+ $("houseBox").classList.remove("hidden");
+ $("scanMsg").textContent="House identified successfully.";
+ $("segYes").disabled=false;$("segNo").disabled=false;$("saveBtn").disabled=false;
+ currentStatus=null;$("segYes").classList.remove("selected");$("segNo").classList.remove("selected");
+}
+function selectStatus(s){
+ currentStatus=s;$("segYes").classList.toggle("selected",s==="Segregated");$("segNo").classList.toggle("selected",s==="Not segregated");
+}
+async function startScanner(){
+ if(scanner)return;
+ scanner=new Html5Qrcode("reader");$("scanMsg").textContent="Requesting camera permission…";
+ try{
+  await scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:220,height:220}},
+   async text=>{findHouse(text);try{await scanner.stop()}catch(e){}scanner=null},
+   ()=>{}
+  );
+ }catch(e){$("scanMsg").textContent="Camera could not start. Allow camera access or enter the QR code manually.";scanner=null}
+}
+function saveScan(){
+ if(!currentHouse||!currentStatus){$("saveMsg").textContent="Identify the house and choose a waste status first.";return}
+ const now=new Date(),scans=getScans();
+ scans.push({
+  id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),
+  date:now.toLocaleDateString("en-IN"),time:now.toLocaleTimeString("en-IN"),
+  timestamp:now.toISOString(),houseId:currentHouse.id,houseName:currentHouse.name,
+  address:currentHouse.address,place:currentHouse.place,
+  workerId:currentUser.id,worker:currentUser.name,status:currentStatus,
+  note:$("collectionNote").value.trim()
+ });
+ setScans(scans);$("saveMsg").textContent="Collection saved with date, time, place, house and worker.";
+ $("collectionNote").value="";renderWorker();
+}
+function renderWorker(){
+ const mine=getScans().filter(x=>x.workerId===currentUser.id);
+ $("myTotal").textContent=mine.length;$("myGood").textContent=mine.filter(x=>x.status==="Segregated").length;$("myBad").textContent=mine.filter(x=>x.status==="Not segregated").length;
+ $("myLast").textContent=mine.length?mine[mine.length-1].time:"—";
+ $("myBody").innerHTML=mine.slice().reverse().map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.time)}</td><td>${esc(x.houseName)}<br><small>${esc(x.houseId)}</small></td><td>${esc(x.place)}</td><td><span class="pill ${x.status==="Segregated"?"yes":"no"}">${esc(x.status)}</span></td><td>${esc(x.worker)}</td><td>${esc(x.note||"—")}</td></tr>`).join("");
+}
+function renderAdmin(){
+ const scans=getScans(),homes=getHomes();
+ $("allTotal").textContent=scans.length;$("allGood").textContent=scans.filter(x=>x.status==="Segregated").length;$("allBad").textContent=scans.filter(x=>x.status==="Not segregated").length;$("homeCount").textContent=Object.keys(homes).length;
+ $("allBody").innerHTML=scans.slice().reverse().map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.time)}</td><td>${esc(x.houseName)}<br><small>${esc(x.houseId)}</small></td><td>${esc(x.place)}</td><td>${esc(x.worker)}</td><td><span class="pill ${x.status==="Segregated"?"yes":"no"}">${esc(x.status)}</span></td><td>${esc(x.note||"—")}</td></tr>`).join("");
+ $("homesBody").innerHTML=Object.entries(homes).map(([id,h])=>`<tr><td><b>${esc(id)}</b></td><td>${esc(h.name)}</td><td>${esc(h.address)}</td><td>${esc(h.place)}</td><td>${esc(h.created)}</td></tr>`).join("");
+}
+$("loginBtn").onclick=login;$("logoutBtn").onclick=logout;$("startBtn").onclick=startScanner;$("demoBtn").onclick=()=>findHouse("HOME001");$("manualBtn").onclick=()=>findHouse($("manualQr").value);
+$("segYes").onclick=()=>selectStatus("Segregated");$("segNo").onclick=()=>selectStatus("Not segregated");$("saveBtn").onclick=saveScan;
+$("addHomeBtn").onclick=()=>{
+ const id=$("newQr").value.trim().toUpperCase(),name=$("newName").value.trim(),address=$("newAddress").value.trim(),place=$("newPlace").value.trim();
+ if(!id||!name||!address||!place){$("homeMsg").textContent="Please fill all four fields.";return}
+ const homes=getHomes();if(homes[id]){ $("homeMsg").textContent="That QR code ID already exists.";return}
+ homes[id]={name,address,place,created:new Date().toLocaleString("en-IN")};setHomes(homes);
+ $("homeMsg").textContent="QR code "+id+" is now assigned to "+name+".";["newQr","newName","newAddress","newPlace"].forEach(id=>$(id).value="");renderAdmin();
+};
+$("exportBtn").onclick=()=>{
+ const scans=getScans();if(!scans.length){alert("No scans to export.");return}
+ const rows=[["Date","Time","QR Code","Home Name","Address","Place","Worker ID","Worker Name","Status","Note"],...scans.map(x=>[x.date,x.time,x.houseId,x.houseName,x.address,x.place,x.workerId,x.worker,x.status,x.note||""])];
+ const csv=rows.map(r=>r.map(v=>`"${String(v).replaceAll('"','""')}"`).join(",")).join("\n"),blob=new Blob([csv],{type:"text/csv"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="bbmp-waste-track-all-scans.csv";a.click();URL.revokeObjectURL(a.href);
+};
+$("clearBtn").onclick=()=>{if(confirm("Clear all demo scan records?")){localStorage.removeItem("bbmpScans");renderAdmin()}};
+document.querySelectorAll(".tabs button").forEach(btn=>btn.onclick=()=>{
+ document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("active"));btn.classList.add("active");
+ document.querySelectorAll(".adminTab").forEach(x=>x.classList.add("hidden"));$(btn.dataset.tab).classList.remove("hidden");
+});
+</script>
+</body>
+</html>
